@@ -50,23 +50,64 @@ class ChunkSizeTests(unittest.TestCase):
 
 class TrainingInputTests(unittest.TestCase):
     def test_accepts_two_classes_with_enough_examples_and_nonempty_test(self):
-        self.assertIsNone(training_input_error(list(range(6)), [0, 0, 0, 1, 1, 1], ["x"], 3))
+        train = [{"id": f"train-{i}"} for i in range(6)]
+        test = [{"id": "test-0"}]
+        self.assertIsNone(training_input_error(train, [0, 0, 0, 1, 1, 1], test, 3))
 
     def test_reports_empty_or_misaligned_data(self):
-        self.assertEqual(training_input_error([], [], ["x"], 2), "training dataset is empty")
         self.assertEqual(
-            training_input_error(["a"], [], ["x"], 2),
+            training_input_error([], [], [{"id": "test-0"}], 2), "training dataset is empty"
+        )
+        self.assertEqual(
+            training_input_error([{"id": "train-0"}], [], [{"id": "test-0"}], 2),
             "training sample and label counts do not match",
         )
-        self.assertEqual(training_input_error(["a", "b"], [0, 1], [], 2), "test dataset is empty")
+        self.assertEqual(
+            training_input_error(
+                [{"id": "train-0"}, {"id": "train-1"}], [0, 1], [], 2
+            ),
+            "test dataset is empty",
+        )
+
+    def test_rejects_missing_or_duplicate_sample_ids(self):
+        train = [{"id": f"train-{i}"} for i in range(6)]
+        test = [{"id": "test-0"}]
+        self.assertEqual(
+            training_input_error(
+                train, [0, 0, 0, 1, 1, 1], [{"id": "test-0"}, {"id": "test-0"}], 3
+            ),
+            "test sample ids must be unique",
+        )
+        duplicate_train = train[:-1] + [train[0]]
+        self.assertEqual(
+            training_input_error(duplicate_train, [0, 0, 0, 1, 1, 1], test, 3),
+            "training sample ids must be unique",
+        )
+        self.assertEqual(
+            training_input_error(train, [0, 0, 0, 1, 1, 1], [{"id": ""}], 3),
+            "test sample 0 must have a non-empty string or integer id",
+        )
+        self.assertIsNone(
+            training_input_error(train, [0, 0, 0, 1, 1, 1], [{"id": 42}], 3)
+        )
 
     def test_reports_unusable_stratification(self):
         self.assertEqual(
-            training_input_error(list(range(4)), [0, 0, 0, 1], ["x"], 2),
+            training_input_error(
+                [{"id": f"train-{i}"} for i in range(4)],
+                [0, 0, 0, 1],
+                [{"id": "test-0"}],
+                2,
+            ),
             "each training class needs at least 2 samples for stratified cross-validation",
         )
         self.assertEqual(
-            training_input_error(list(range(4)), [1, 1, 1, 1], ["x"], 2),
+            training_input_error(
+                [{"id": f"train-{i}"} for i in range(4)],
+                [1, 1, 1, 1],
+                [{"id": "test-0"}],
+                2,
+            ),
             "training data must contain at least two classes",
         )
 

@@ -1,6 +1,7 @@
 """Input checks for the cross-validation pipeline."""
 
 from collections import Counter
+from numbers import Integral
 
 
 def processed_cache_matches(saved_data, expected_signature: dict) -> bool:
@@ -21,6 +22,20 @@ def validate_chunk_size(chunk_size: int) -> None:
         raise ValueError("chunk_size must be a positive integer")
 
 
+def _sample_id_error(samples, split_name: str) -> str | None:
+    ids = []
+    for index, sample in enumerate(samples):
+        sample_id = sample.get("id") if isinstance(sample, dict) else None
+        valid_string = isinstance(sample_id, str) and bool(sample_id.strip())
+        valid_integer = isinstance(sample_id, Integral) and not isinstance(sample_id, bool)
+        if not (valid_string or valid_integer):
+            return f"{split_name} sample {index} must have a non-empty string or integer id"
+        ids.append(sample_id)
+    if len(ids) != len(set(ids)):
+        return f"{split_name} sample ids must be unique"
+    return None
+
+
 def training_input_error(train_data, train_targets, test_data, n_folds: int) -> str | None:
     """Return a readable reason when datasets cannot support stratified evaluation."""
     if not isinstance(n_folds, int) or isinstance(n_folds, bool) or n_folds < 2:
@@ -31,6 +46,10 @@ def training_input_error(train_data, train_targets, test_data, n_folds: int) -> 
         return "training sample and label counts do not match"
     if not test_data:
         return "test dataset is empty"
+    for data, name in ((train_data, "training"), (test_data, "test")):
+        error = _sample_id_error(data, name)
+        if error:
+            return error
 
     class_counts = Counter(train_targets)
     if len(class_counts) < 2:
