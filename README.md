@@ -13,7 +13,7 @@ This code provides a complete pipeline for training and evaluating a deep learni
 
 **Technical Details**
 - Audio Processing
-  - Fixed-length audio samples (configurable, default 5 seconds)
+  - Fixed-length audio samples (configurable, default 3 seconds)
   - 16kHz resampling
   - Feature extraction via AudioFeatureExtractor class
 
