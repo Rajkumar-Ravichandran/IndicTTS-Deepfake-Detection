@@ -38,6 +38,15 @@ The implementation processes data in chunks for several critical reasons:
 
 **Usage**
 
+Run the training and submission pipeline explicitly from the repository directory:
+
+```bash
+python deepfake-voice-detection.py
+```
+
+Importing the script defines its model and audio-processing classes without starting
+dataset downloads or training.
+
 The main execution flow:
 1. Loads the IndicTTS dataset from Hugging Face
 2. Processes audio data in chunks to extract features

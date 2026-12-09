@@ -643,4 +643,5 @@ def main():
    
     print("IndicTTS Deepfake Detection pipeline completed successfully!")
 
-main()
+if __name__ == "__main__":
+    main()
