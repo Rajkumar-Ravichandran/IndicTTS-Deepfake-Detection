@@ -4,6 +4,25 @@ from collections import Counter
 from math import isfinite
 from numbers import Integral, Real
 
+import numpy as np
+
+
+def audio_array_error(audio_array) -> str | None:
+    """Return a validation message for empty, malformed, or non-finite audio arrays."""
+    try:
+        waveform = np.asarray(audio_array)
+    except (TypeError, ValueError):
+        return "audio waveform must be a numeric array"
+    if waveform.ndim not in (1, 2) or waveform.size == 0:
+        return "audio waveform must have samples in a 1D or 2D array"
+    if not np.issubdtype(waveform.dtype, np.number) or np.issubdtype(
+        waveform.dtype, np.complexfloating
+    ):
+        return "audio waveform must contain real numeric values"
+    if not np.isfinite(waveform).all():
+        return "audio waveform must contain only finite values"
+    return None
+
 
 def processed_cache_matches(saved_data, expected_signature: dict) -> bool:
     """Only reuse processed features when their dataset and feature provenance matches."""

@@ -17,6 +17,7 @@ from sklearn.metrics import roc_auc_score
 from tqdm.auto import tqdm
 from datasets import load_dataset, Audio
 from pipeline_validation import (
+    audio_array_error,
     processed_cache_matches,
     training_input_error,
     validate_chunk_size,
@@ -122,15 +123,15 @@ class EfficientAudioDataset(Dataset):
         item_idx = self.subset_indices[idx]
         item = self.hf_dataset[item_idx]
        
-        # Get audio data
-        audio_array = item['audio']['array']
-        audio_sampling_rate = item['audio']['sampling_rate']
-       
-        # Convert numpy array to torch tensor
-        waveform = torch.from_numpy(audio_array).float()
-       
-        # Process waveform
         try:
+            # Validate and convert the dataset's audio array before feature transforms.
+            audio_array = item['audio']['array']
+            audio_sampling_rate = item['audio']['sampling_rate']
+            audio_error = audio_array_error(audio_array)
+            if audio_error:
+                raise ValueError(audio_error)
+            waveform = torch.from_numpy(np.asarray(audio_array)).float()
+
             # Resample if needed
             if audio_sampling_rate != self.sample_rate:
                 waveform = torchaudio.functional.resample(waveform, audio_sampling_rate, self.sample_rate)

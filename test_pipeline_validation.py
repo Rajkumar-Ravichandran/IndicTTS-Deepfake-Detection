@@ -1,10 +1,31 @@
 import unittest
 
+import numpy as np
+
 from pipeline_validation import (
+    audio_array_error,
     processed_cache_matches,
     training_input_error,
     validate_chunk_size,
 )
+
+
+class AudioArrayTests(unittest.TestCase):
+    def test_accepts_finite_mono_and_multichannel_arrays(self):
+        self.assertIsNone(audio_array_error(np.zeros(8, dtype=np.float32)))
+        self.assertIsNone(audio_array_error(np.zeros((2, 8), dtype=np.float32)))
+
+    def test_rejects_empty_malformed_or_nonfinite_arrays(self):
+        for waveform, message in (
+            (np.array([]), "samples in a 1D or 2D"),
+            (np.array([1.0, np.nan]), "only finite values"),
+            (np.array([1.0, np.inf]), "only finite values"),
+            (np.array([1.0 + 2.0j]), "real numeric values"),
+            (np.array(["audio"]), "real numeric values"),
+            (np.zeros((1, 1, 1)), "samples in a 1D or 2D"),
+        ):
+            with self.subTest(waveform=waveform):
+                self.assertIn(message, audio_array_error(waveform))
 
 
 class ProcessedCacheTests(unittest.TestCase):
