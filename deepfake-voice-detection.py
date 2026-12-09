@@ -99,7 +99,14 @@ class AudioFeatureExtractor:
 
 # Custom Dataset for efficient processing
 class EfficientAudioDataset(Dataset):
-    def __init__(self, hf_dataset, subset_indices=None, max_duration=5, sample_rate=16000, is_test=False):
+    def __init__(
+        self,
+        hf_dataset,
+        subset_indices=None,
+        max_duration=MAX_AUDIO_DURATION_SECONDS,
+        sample_rate=SAMPLE_RATE,
+        is_test=False,
+    ):
         self.hf_dataset = hf_dataset
         self.subset_indices = subset_indices if subset_indices is not None else range(len(hf_dataset))
         self.max_duration = max_duration
