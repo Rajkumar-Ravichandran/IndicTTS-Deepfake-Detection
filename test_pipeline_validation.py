@@ -111,6 +111,20 @@ class TrainingInputTests(unittest.TestCase):
             "training data must contain at least two classes",
         )
 
+    def test_rejects_targets_outside_binary_cross_entropy_range(self):
+        samples = [{"id": f"train-{i}"} for i in range(6)]
+        test = [{"id": "test-0"}]
+        for labels in (
+            [0, 0, 0, 2, 2, 2],
+            ["real", "real", "real", "fake", "fake", "fake"],
+            [0, 0, 0, float("nan"), 1, 1],
+        ):
+            with self.subTest(labels=labels):
+                self.assertEqual(
+                    training_input_error(samples, labels, test, 2),
+                    "training labels must contain only numeric binary values 0 and 1",
+                )
+
 
 if __name__ == "__main__":
     unittest.main()

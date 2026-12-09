@@ -1,7 +1,8 @@
 """Input checks for the cross-validation pipeline."""
 
 from collections import Counter
-from numbers import Integral
+from math import isfinite
+from numbers import Integral, Real
 
 
 def processed_cache_matches(saved_data, expected_signature: dict) -> bool:
@@ -54,6 +55,13 @@ def training_input_error(train_data, train_targets, test_data, n_folds: int) -> 
     class_counts = Counter(train_targets)
     if len(class_counts) < 2:
         return "training data must contain at least two classes"
+    if any(
+        not isinstance(target, Real)
+        or not isfinite(float(target))
+        or float(target) not in (0.0, 1.0)
+        for target in train_targets
+    ):
+        return "training labels must contain only numeric binary values 0 and 1"
     if min(class_counts.values()) < n_folds:
         return f"each training class needs at least {n_folds} samples for stratified cross-validation"
     return None
