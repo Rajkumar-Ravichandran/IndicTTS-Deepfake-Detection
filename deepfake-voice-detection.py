@@ -16,7 +16,11 @@ from sklearn.model_selection import StratifiedKFold
 from sklearn.metrics import roc_auc_score
 from tqdm.auto import tqdm
 from datasets import load_dataset, Audio
-from pipeline_validation import training_input_error, validate_chunk_size
+from pipeline_validation import (
+    processed_cache_matches,
+    training_input_error,
+    validate_chunk_size,
+)
 import warnings
 warnings.filterwarnings("ignore")
 
@@ -36,6 +40,10 @@ print(f"Using device: {device}")
 # Define output path
 OUTPUT_DIR = './'
 os.makedirs(OUTPUT_DIR, exist_ok=True)
+DATASET_ID = "SherryT997/IndicTTS-Deepfake-Challenge-Data"
+SAMPLE_RATE = 16000
+MAX_AUDIO_DURATION_SECONDS = 3
+FEATURE_PIPELINE_VERSION = 1
 
 # Feature Extraction Functions (lightweight version)
 class AudioFeatureExtractor:
@@ -390,8 +398,8 @@ def process_dataset_in_chunks(hf_dataset, is_test=False, chunk_size=500):
         chunk_dataset = EfficientAudioDataset(
             hf_dataset,
             subset_indices=chunk_indices,
-            max_duration=3,  # Even shorter duration to save memory
-            sample_rate=16000,
+            max_duration=MAX_AUDIO_DURATION_SECONDS,
+            sample_rate=SAMPLE_RATE,
             is_test=is_test
         )
        
@@ -436,10 +444,10 @@ def main():
     # Load the dataset from Hugging Face (with caching to disk)
     print("Loading dataset from Hugging Face...")
     try:
-        dataset = load_dataset("SherryT997/IndicTTS-Deepfake-Challenge-Data")
+        dataset = load_dataset(DATASET_ID)
        
         # Cast the audio column with proper settings
-        dataset = dataset.cast_column("audio", Audio(sampling_rate=16000))
+        dataset = dataset.cast_column("audio", Audio(sampling_rate=SAMPLE_RATE))
        
         # Convert to pandas DataFrames for summary
         train_df = pd.DataFrame({
@@ -476,12 +484,28 @@ def main():
     LEARNING_RATE = 0.001
     CHUNK_SIZE = 200  # Smaller chunks to prevent memory issues
    
-    # Check if processed data is already saved
+    cache_signature = {
+        "dataset_id": DATASET_ID,
+        "train_fingerprint": getattr(dataset["train"], "_fingerprint", None),
+        "test_fingerprint": getattr(dataset["test"], "_fingerprint", None),
+        "sample_rate": SAMPLE_RATE,
+        "max_duration_seconds": MAX_AUDIO_DURATION_SECONDS,
+        "feature_pipeline_version": FEATURE_PIPELINE_VERSION,
+    }
+
+    # Reuse cached tensors only for the same source revisions and feature settings.
     processed_data_file = os.path.join(OUTPUT_DIR, 'processed_data.pth')
-   
+    saved_data = None
     if os.path.exists(processed_data_file):
-        print(f"Loading pre-processed data from {processed_data_file}")
-        saved_data = torch.load(processed_data_file)
+        try:
+            saved_data = torch.load(processed_data_file, map_location="cpu")
+        except Exception as e:
+            print(f"Could not load cached features ({type(e).__name__}); rebuilding them.")
+        if not processed_cache_matches(saved_data, cache_signature):
+            print("Cached features are missing or outdated; rebuilding them.")
+
+    if processed_cache_matches(saved_data, cache_signature):
+        print(f"Loading matching pre-processed data from {processed_data_file}")
         train_data = saved_data['train_data']
         train_targets = saved_data['train_targets']
         test_data = saved_data['test_data']
@@ -500,7 +524,8 @@ def main():
         torch.save({
             'train_data': train_data,
             'train_targets': train_targets,
-            'test_data': test_data
+            'test_data': test_data,
+            'cache_signature': cache_signature,
         }, processed_data_file)
         print(f"Saved processed data to {processed_data_file}")
 

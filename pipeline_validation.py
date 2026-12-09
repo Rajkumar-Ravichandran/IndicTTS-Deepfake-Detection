@@ -3,6 +3,18 @@
 from collections import Counter
 
 
+def processed_cache_matches(saved_data, expected_signature: dict) -> bool:
+    """Only reuse processed features when their dataset and feature provenance matches."""
+    if not isinstance(saved_data, dict) or not isinstance(expected_signature, dict):
+        return False
+    if not {"train_data", "train_targets", "test_data"}.issubset(saved_data):
+        return False
+    fingerprint_keys = ("train_fingerprint", "test_fingerprint")
+    if not all(expected_signature.get(key) for key in fingerprint_keys):
+        return False
+    return saved_data.get("cache_signature") == expected_signature
+
+
 def validate_chunk_size(chunk_size: int) -> None:
     """Reject chunk sizes that cannot be used as a range step."""
     if not isinstance(chunk_size, int) or isinstance(chunk_size, bool) or chunk_size <= 0:

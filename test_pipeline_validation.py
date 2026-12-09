@@ -1,6 +1,41 @@
 import unittest
 
-from pipeline_validation import training_input_error, validate_chunk_size
+from pipeline_validation import (
+    processed_cache_matches,
+    training_input_error,
+    validate_chunk_size,
+)
+
+
+class ProcessedCacheTests(unittest.TestCase):
+    def setUp(self):
+        self.signature = {
+            "dataset_id": "example/audio",
+            "train_fingerprint": "train-v1",
+            "test_fingerprint": "test-v1",
+            "sample_rate": 16000,
+            "max_duration_seconds": 3,
+            "feature_pipeline_version": 1,
+        }
+        self.cache = {
+            "train_data": [],
+            "train_targets": [],
+            "test_data": [],
+            "cache_signature": self.signature.copy(),
+        }
+
+    def test_accepts_matching_cache(self):
+        self.assertTrue(processed_cache_matches(self.cache, self.signature))
+
+    def test_rejects_old_incomplete_or_changed_cache(self):
+        self.assertFalse(processed_cache_matches({}, self.signature))
+        self.assertFalse(processed_cache_matches({"cache_signature": self.signature}, self.signature))
+        changed = self.signature | {"feature_pipeline_version": 2}
+        self.assertFalse(processed_cache_matches(self.cache, changed))
+
+    def test_rejects_unfingerprinted_dataset(self):
+        changed = self.signature | {"train_fingerprint": None}
+        self.assertFalse(processed_cache_matches(self.cache, changed))
 
 
 class ChunkSizeTests(unittest.TestCase):
