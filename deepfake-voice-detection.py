@@ -239,7 +239,8 @@ class LightDeepfakeDetectionModel(nn.Module):
 
 # Training Function
 def train_model(model, train_loader, val_loader, criterion, optimizer, device, num_epochs=10, scheduler=None):
-    best_val_auc = 0.0
+    # Ensure every fold saves its first finite AUC, including a valid score of exactly zero.
+    best_val_auc = float("-inf")
     history = {
         'train_loss': [],
         'val_loss': [],
