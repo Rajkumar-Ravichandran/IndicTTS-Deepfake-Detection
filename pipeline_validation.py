@@ -31,7 +31,7 @@ def _sample_id_error(samples, split_name: str) -> str | None:
         valid_integer = isinstance(sample_id, Integral) and not isinstance(sample_id, bool)
         if not (valid_string or valid_integer):
             return f"{split_name} sample {index} must have a non-empty string or integer id"
-        ids.append(sample_id)
+        ids.append(str(sample_id).strip())
     if len(ids) != len(set(ids)):
         return f"{split_name} sample ids must be unique"
     return None
@@ -51,6 +51,10 @@ def training_input_error(train_data, train_targets, test_data, n_folds: int) -> 
         error = _sample_id_error(data, name)
         if error:
             return error
+    train_ids = {str(sample["id"]).strip() for sample in train_data}
+    test_ids = {str(sample["id"]).strip() for sample in test_data}
+    if train_ids & test_ids:
+        return "training and test sample ids must be disjoint"
 
     class_counts = Counter(train_targets)
     if len(class_counts) < 2:

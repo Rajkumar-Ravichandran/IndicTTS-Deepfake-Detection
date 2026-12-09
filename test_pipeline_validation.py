@@ -91,6 +91,24 @@ class TrainingInputTests(unittest.TestCase):
             training_input_error(train, [0, 0, 0, 1, 1, 1], [{"id": 42}], 3)
         )
 
+    def test_rejects_sample_ids_shared_between_splits(self):
+        train = [{"id": f"train-{i}"} for i in range(6)]
+        test = [{"id": " train-0 "}]
+
+        self.assertEqual(
+            training_input_error(train, [0, 0, 0, 1, 1, 1], test, 3),
+            "training and test sample ids must be disjoint",
+        )
+
+    def test_duplicate_ids_are_compared_after_string_normalization(self):
+        train = [{"id": 1}, {"id": "1"}, *[{"id": f"train-{i}"} for i in range(2, 6)]]
+        test = [{"id": "test-0"}]
+
+        self.assertEqual(
+            training_input_error(train, [0, 0, 0, 1, 1, 1], test, 3),
+            "training sample ids must be unique",
+        )
+
     def test_reports_unusable_stratification(self):
         self.assertEqual(
             training_input_error(
