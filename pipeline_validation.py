@@ -1,0 +1,28 @@
+"""Input checks for the cross-validation pipeline."""
+
+from collections import Counter
+
+
+def validate_chunk_size(chunk_size: int) -> None:
+    """Reject chunk sizes that cannot be used as a range step."""
+    if not isinstance(chunk_size, int) or isinstance(chunk_size, bool) or chunk_size <= 0:
+        raise ValueError("chunk_size must be a positive integer")
+
+
+def training_input_error(train_data, train_targets, test_data, n_folds: int) -> str | None:
+    """Return a readable reason when datasets cannot support stratified evaluation."""
+    if not isinstance(n_folds, int) or isinstance(n_folds, bool) or n_folds < 2:
+        return "n_folds must be an integer of at least 2"
+    if not train_data:
+        return "training dataset is empty"
+    if len(train_data) != len(train_targets):
+        return "training sample and label counts do not match"
+    if not test_data:
+        return "test dataset is empty"
+
+    class_counts = Counter(train_targets)
+    if len(class_counts) < 2:
+        return "training data must contain at least two classes"
+    if min(class_counts.values()) < n_folds:
+        return f"each training class needs at least {n_folds} samples for stratified cross-validation"
+    return None

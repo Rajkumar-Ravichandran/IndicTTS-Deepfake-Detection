@@ -16,6 +16,7 @@ from sklearn.model_selection import StratifiedKFold
 from sklearn.metrics import roc_auc_score
 from tqdm.auto import tqdm
 from datasets import load_dataset, Audio
+from pipeline_validation import training_input_error, validate_chunk_size
 import warnings
 warnings.filterwarnings("ignore")
 
@@ -370,9 +371,12 @@ def predict(model, test_loader, device):
 # Process dataset in chunks to avoid memory issues
 def process_dataset_in_chunks(hf_dataset, is_test=False, chunk_size=500):
     """Process the dataset in smaller chunks to avoid memory issues"""
+    validate_chunk_size(chunk_size)
     all_data = []
     targets = []
     dataset_size = len(hf_dataset)
+    if dataset_size == 0:
+        return all_data, targets
    
     # Ensure chunk_size doesn't exceed dataset size
     chunk_size = min(chunk_size, dataset_size)
@@ -499,6 +503,11 @@ def main():
             'test_data': test_data
         }, processed_data_file)
         print(f"Saved processed data to {processed_data_file}")
+
+    input_error = training_input_error(train_data, train_targets, test_data, n_folds)
+    if input_error:
+        print(f"Cannot train model: {input_error}")
+        return
    
     # Set up stratified K-fold
     kf = StratifiedKFold(n_splits=n_folds, shuffle=True, random_state=42)
