@@ -153,26 +153,7 @@ class EfficientAudioDataset(Dataset):
             }
            
         except Exception as e:
-            print(f"Error processing audio sample {item['id']}: {e}")
-            # Return zeros as fallback
-            features = {
-                'mel_spec_db': torch.zeros((1, self.feature_extractor.n_mels,
-                                            self.max_length // self.feature_extractor.hop_length + 1)),
-                'mfcc': torch.zeros((1, 20, self.max_length // self.feature_extractor.hop_length + 1)),
-                'zcr': torch.zeros(1),
-            }
-           
-            if self.is_test:
-                target = torch.tensor(0.0)
-            else:
-                target = torch.tensor(float(item['is_tts']) if 'is_tts' in item else 0.0)
-               
-            return {
-                'id': item['id'],
-                'features': features,
-                'target': target,
-                'language': item['language']
-            }
+            raise RuntimeError(f"Error processing audio sample {item['id']}: {e}") from e
 
 # Feature Collation Function for Batch Processing
 def collate_fn(batch):
