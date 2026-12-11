@@ -42,6 +42,16 @@ def validate_chunk_size(chunk_size: int) -> None:
         raise ValueError("chunk_size must be a positive integer")
 
 
+def validate_sample_rate(sample_rate: int) -> None:
+    """Reject invalid audio rates before they reach a resampling transform."""
+    if (
+        not isinstance(sample_rate, Integral)
+        or isinstance(sample_rate, bool)
+        or sample_rate <= 0
+    ):
+        raise ValueError("sample_rate must be a positive integer")
+
+
 def _sample_id_error(samples, split_name: str) -> str | None:
     ids = []
     for index, sample in enumerate(samples):

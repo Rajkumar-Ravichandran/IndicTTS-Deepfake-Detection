@@ -7,6 +7,7 @@ from pipeline_validation import (
     processed_cache_matches,
     training_input_error,
     validate_chunk_size,
+    validate_sample_rate,
 )
 
 
@@ -67,6 +68,18 @@ class ChunkSizeTests(unittest.TestCase):
         for value in (0, -1, True, 1.5):
             with self.subTest(value=value), self.assertRaisesRegex(ValueError, "positive integer"):
                 validate_chunk_size(value)
+
+
+class SampleRateTests(unittest.TestCase):
+    def test_accepts_positive_integer(self):
+        self.assertIsNone(validate_sample_rate(16000))
+
+    def test_rejects_nonpositive_or_noninteger_values(self):
+        for value in (0, -1, True, 16000.5, "16000"):
+            with self.subTest(value=value), self.assertRaisesRegex(
+                ValueError, "positive integer"
+            ):
+                validate_sample_rate(value)
 
 
 class TrainingInputTests(unittest.TestCase):

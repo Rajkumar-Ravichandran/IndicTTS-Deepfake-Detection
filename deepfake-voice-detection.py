@@ -21,6 +21,7 @@ from pipeline_validation import (
     processed_cache_matches,
     training_input_error,
     validate_chunk_size,
+    validate_sample_rate,
 )
 import warnings
 warnings.filterwarnings("ignore")
@@ -127,6 +128,7 @@ class EfficientAudioDataset(Dataset):
             # Validate and convert the dataset's audio array before feature transforms.
             audio_array = item['audio']['array']
             audio_sampling_rate = item['audio']['sampling_rate']
+            validate_sample_rate(audio_sampling_rate)
             audio_error = audio_array_error(audio_array)
             if audio_error:
                 raise ValueError(audio_error)
