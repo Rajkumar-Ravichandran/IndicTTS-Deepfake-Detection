@@ -76,6 +76,27 @@ def training_input_error(train_data, train_targets, test_data, n_folds: int) -> 
         return "training sample and label counts do not match"
     if not test_data:
         return "test dataset is empty"
+    numeric_targets = []
+    for target in train_targets:
+        if isinstance(target, bool) or not isinstance(target, Real):
+            return "training labels must contain only numeric binary values 0 and 1"
+        try:
+            numeric_target = float(target)
+        except (OverflowError, TypeError, ValueError):
+            return "training labels must contain only numeric binary values 0 and 1"
+        if not isfinite(numeric_target) or numeric_target not in (0.0, 1.0):
+            return "training labels must contain only numeric binary values 0 and 1"
+        numeric_targets.append(numeric_target)
+    class_counts = Counter(numeric_targets)
+    if len(class_counts) < 2:
+        return "training data must contain at least two classes"
+    for index, (sample, target) in enumerate(zip(train_data, numeric_targets)):
+        try:
+            sample_target = float(sample["target"])
+        except (KeyError, TypeError, ValueError, OverflowError, RuntimeError):
+            return f"training sample {index} target must match its training label"
+        if not isfinite(sample_target) or sample_target != target:
+            return f"training sample {index} target must match its training label"
     for data, name in ((train_data, "training"), (test_data, "test")):
         error = _sample_id_error(data, name)
         if error:
@@ -85,16 +106,6 @@ def training_input_error(train_data, train_targets, test_data, n_folds: int) -> 
     if train_ids & test_ids:
         return "training and test sample ids must be disjoint"
 
-    class_counts = Counter(train_targets)
-    if len(class_counts) < 2:
-        return "training data must contain at least two classes"
-    if any(
-        not isinstance(target, Real)
-        or not isfinite(float(target))
-        or float(target) not in (0.0, 1.0)
-        for target in train_targets
-    ):
-        return "training labels must contain only numeric binary values 0 and 1"
     if min(class_counts.values()) < n_folds:
         return f"each training class needs at least {n_folds} samples for stratified cross-validation"
     return None
