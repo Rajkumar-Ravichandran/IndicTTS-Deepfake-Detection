@@ -1,11 +1,19 @@
+import importlib.util
 import unittest
 
-import torch
-import torch.nn as nn
+if importlib.util.find_spec("torch") is None:
+    torch = None
+    nn = None
+else:
+    import torch
+    import torch.nn as nn
 
-from model_architecture import LightDeepfakeDetectionModel
+    from model_architecture import LightDeepfakeDetectionModel
 
 
+@unittest.skipUnless(
+    torch is not None, "PyTorch is not installed in this test environment"
+)
 class ModelLogitTests(unittest.TestCase):
     def test_confident_wrong_prediction_keeps_corrective_gradient(self):
         model = LightDeepfakeDetectionModel().eval()
