@@ -62,6 +62,20 @@ def flatten_single_output_batch(values) -> np.ndarray:
     raise ValueError("batch values must have shape (batch,) or (batch, 1)")
 
 
+def sample_weighted_mean_loss(batch_losses) -> float:
+    """Average batch-mean losses by their sample counts, including a partial batch."""
+    weighted_total = 0.0
+    sample_total = 0
+    for batch_mean, sample_count in batch_losses:
+        if not isinstance(sample_count, Integral) or isinstance(sample_count, bool) or sample_count <= 0:
+            raise ValueError("batch sample counts must be positive integers")
+        weighted_total += float(batch_mean) * sample_count
+        sample_total += sample_count
+    if sample_total == 0:
+        raise ValueError("at least one batch loss is required")
+    return weighted_total / sample_total
+
+
 def _sample_id_error(samples, split_name: str) -> str | None:
     ids = []
     for index, sample in enumerate(samples):

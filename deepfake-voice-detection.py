@@ -20,6 +20,7 @@ from pipeline_validation import (
     audio_array_error,
     flatten_single_output_batch,
     processed_cache_matches,
+    sample_weighted_mean_loss,
     training_input_error,
     validate_chunk_size,
     validate_sample_rate,
@@ -270,8 +271,7 @@ def train_model(model, train_loader, val_loader, criterion, optimizer, device, n
     for epoch in range(num_epochs):
         # Training phase
         model.train()
-        train_loss = 0.0
-        train_batches = 0
+        train_batch_losses = []
        
         progress_bar = tqdm(train_loader, desc=f'Epoch {epoch+1}/{num_epochs} [Train]')
         for batch in progress_bar:
@@ -291,8 +291,7 @@ def train_model(model, train_loader, val_loader, criterion, optimizer, device, n
             optimizer.step()
            
             # Update metrics
-            train_loss += loss.item()
-            train_batches += 1
+            train_batch_losses.append((loss.item(), targets.shape[0]))
             progress_bar.set_postfix({'loss': loss.item()})
            
             # Clean up GPU memory
@@ -300,15 +299,14 @@ def train_model(model, train_loader, val_loader, criterion, optimizer, device, n
             torch.cuda.empty_cache()
        
         # Calculate average loss for the epoch
-        train_loss /= train_batches
+        train_loss = sample_weighted_mean_loss(train_batch_losses)
         history['train_loss'].append(train_loss)
        
         # Validation phase
         model.eval()
-        val_loss = 0.0
+        val_batch_losses = []
         val_preds = []
         val_targets = []
-        val_batches = 0
        
         with torch.no_grad():
             progress_bar = tqdm(val_loader, desc=f'Epoch {epoch+1}/{num_epochs} [Val]')
@@ -324,8 +322,7 @@ def train_model(model, train_loader, val_loader, criterion, optimizer, device, n
                 loss = criterion(outputs, targets)
                
                 # Update metrics
-                val_loss += loss.item()
-                val_batches += 1
+                val_batch_losses.append((loss.item(), targets.shape[0]))
                 val_preds.extend(flatten_single_output_batch(outputs.cpu().numpy()))
                 val_targets.extend(flatten_single_output_batch(targets.cpu().numpy()))
                
@@ -336,7 +333,7 @@ def train_model(model, train_loader, val_loader, criterion, optimizer, device, n
                 torch.cuda.empty_cache()
        
         # Calculate average validation loss
-        val_loss /= val_batches
+        val_loss = sample_weighted_mean_loss(val_batch_losses)
         history['val_loss'].append(val_loss)
        
         # Calculate ROC AUC

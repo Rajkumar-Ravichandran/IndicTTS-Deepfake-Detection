@@ -6,6 +6,7 @@ from pipeline_validation import (
     audio_array_error,
     flatten_single_output_batch,
     processed_cache_matches,
+    sample_weighted_mean_loss,
     training_input_error,
     validate_chunk_size,
     validate_sample_rate,
@@ -107,6 +108,15 @@ class MetricBatchShapeTests(unittest.TestCase):
     def test_rejects_multiple_outputs_per_sample(self):
         with self.assertRaisesRegex(ValueError, r"\(batch, 1\)"):
             flatten_single_output_batch(np.zeros((2, 2)))
+
+    def test_weights_partial_batch_loss_by_its_sample_count(self):
+        self.assertAlmostEqual(sample_weighted_mean_loss([(1.0, 2), (4.0, 1)]), 2.0)
+
+    def test_rejects_empty_or_invalid_batch_loss_weights(self):
+        with self.assertRaisesRegex(ValueError, "at least one batch"):
+            sample_weighted_mean_loss([])
+        with self.assertRaisesRegex(ValueError, "positive integers"):
+            sample_weighted_mean_loss([(1.0, 0)])
 
 
 class TrainingInputTests(unittest.TestCase):
