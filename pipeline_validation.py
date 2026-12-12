@@ -52,6 +52,16 @@ def validate_sample_rate(sample_rate: int) -> None:
         raise ValueError("sample_rate must be a positive integer")
 
 
+def flatten_single_output_batch(values) -> np.ndarray:
+    """Convert a batch of scalar model outputs to the 1D shape sklearn expects."""
+    batch = np.asarray(values)
+    if batch.ndim == 1:
+        return batch
+    if batch.ndim == 2 and batch.shape[1] == 1:
+        return batch[:, 0]
+    raise ValueError("batch values must have shape (batch,) or (batch, 1)")
+
+
 def _sample_id_error(samples, split_name: str) -> str | None:
     ids = []
     for index, sample in enumerate(samples):

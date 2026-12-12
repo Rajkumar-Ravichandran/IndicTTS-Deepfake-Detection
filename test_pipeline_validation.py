@@ -4,6 +4,7 @@ import numpy as np
 
 from pipeline_validation import (
     audio_array_error,
+    flatten_single_output_batch,
     processed_cache_matches,
     training_input_error,
     validate_chunk_size,
@@ -80,6 +81,23 @@ class SampleRateTests(unittest.TestCase):
                 ValueError, "positive integer"
             ):
                 validate_sample_rate(value)
+
+
+class MetricBatchShapeTests(unittest.TestCase):
+    def test_flattens_scalar_predictions_and_targets_across_batches(self):
+        batches = [np.array([[0.2], [0.8]]), np.array([[0.9]])]
+        values = [
+            score
+            for batch in batches
+            for score in flatten_single_output_batch(batch)
+        ]
+
+        self.assertEqual(np.asarray(values).shape, (3,))
+        np.testing.assert_allclose(values, [0.2, 0.8, 0.9])
+
+    def test_rejects_multiple_outputs_per_sample(self):
+        with self.assertRaisesRegex(ValueError, r"\(batch, 1\)"):
+            flatten_single_output_batch(np.zeros((2, 2)))
 
 
 class TrainingInputTests(unittest.TestCase):
