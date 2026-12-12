@@ -16,6 +16,7 @@ from sklearn.model_selection import StratifiedKFold
 from sklearn.metrics import roc_auc_score
 from tqdm.auto import tqdm
 from datasets import load_dataset, Audio
+from model_architecture import LightDeepfakeDetectionModel
 from pipeline_validation import (
     audio_array_error,
     flatten_single_output_batch,
@@ -200,64 +201,6 @@ def collate_fn(batch):
         'targets': targets
     }
 
-# Lighter Neural Network Architecture (BatchNorm-free for small batches)
-class LightDeepfakeDetectionModel(nn.Module):
-    def __init__(self, n_mels=64, n_mfcc=20):
-        super(LightDeepfakeDetectionModel, self).__init__()
-       
-        # Mel Spectrogram processing branch - using Instance Normalization instead of Batch Normalization
-        self.mel_conv1 = nn.Conv2d(1, 16, kernel_size=3, padding=1)
-        self.mel_in1 = nn.InstanceNorm2d(16)  # Instance norm works with batch size 1
-        self.mel_conv2 = nn.Conv2d(16, 32, kernel_size=3, padding=1)
-        self.mel_in2 = nn.InstanceNorm2d(32)
-       
-        # MFCC processing branch
-        self.mfcc_conv1 = nn.Conv2d(1, 16, kernel_size=3, padding=1)
-        self.mfcc_in1 = nn.InstanceNorm2d(16)
-       
-        # Shared layers
-        self.pool = nn.MaxPool2d(2, 2)
-        self.dropout = nn.Dropout(0.3)
-        self.relu = nn.ReLU()
-       
-        # Global pooling
-        self.adaptive_pool = nn.AdaptiveAvgPool2d((1, 1))
-       
-        # Fully connected layers for combined features
-        self.fc1 = nn.Linear(32 + 16 + 1, 64)  # mel + mfcc + zcr
-        self.layer_norm = nn.LayerNorm(64)  # Layer norm instead of batch norm
-        self.fc2 = nn.Linear(64, 1)
-       
-    def forward(self, mel_specs, mfccs, zcrs):
-        # Process Mel Spectrogram
-        x_mel = self.relu(self.mel_in1(self.mel_conv1(mel_specs)))
-        x_mel = self.pool(x_mel)
-        x_mel = self.relu(self.mel_in2(self.mel_conv2(x_mel)))
-        x_mel = self.pool(x_mel)
-        x_mel = self.adaptive_pool(x_mel)
-        x_mel = x_mel.view(x_mel.size(0), -1)  # Flatten
-       
-        # Process MFCCs
-        x_mfcc = self.relu(self.mfcc_in1(self.mfcc_conv1(mfccs)))
-        x_mfcc = self.pool(x_mfcc)
-        x_mfcc = self.adaptive_pool(x_mfcc)
-        x_mfcc = x_mfcc.view(x_mfcc.size(0), -1)  # Flatten
-       
-        # Process ZCR
-        zcrs_mean = zcrs.mean(dim=1).unsqueeze(1)
-       
-        # Concatenate all features
-        combined = torch.cat([x_mel, x_mfcc, zcrs_mean], dim=1)
-       
-        # Fully connected layers
-        x = self.fc1(combined)
-        x = self.layer_norm(x)  # LayerNorm works with any batch size
-        x = self.relu(x)
-        x = self.dropout(x)
-        x = self.fc2(x)
-       
-        return torch.sigmoid(x)
-
 # Training Function
 def train_model(model, train_loader, val_loader, criterion, optimizer, device, num_epochs=10, scheduler=None):
     # Ensure every fold saves its first finite AUC, including a valid score of exactly zero.
@@ -375,11 +318,12 @@ def predict(model, test_loader, device):
             outputs = model(mel_specs, mfccs, zcrs)
            
             # Store predictions
+            probabilities = torch.sigmoid(outputs)
             for i, audio_id in enumerate(batch['ids']):
-                predictions[audio_id] = outputs[i].item()
+                predictions[audio_id] = probabilities[i].item()
            
             # Clean up GPU memory
-            del mel_specs, mfccs, zcrs, outputs
+            del mel_specs, mfccs, zcrs, outputs, probabilities
             torch.cuda.empty_cache()
    
     return predictions
@@ -580,7 +524,7 @@ def main():
         model = LightDeepfakeDetectionModel().to(device)
        
         # Initialize optimizer and loss function
-        criterion = nn.BCELoss()
+        criterion = nn.BCEWithLogitsLoss()
         optimizer = optim.Adam(model.parameters(), lr=LEARNING_RATE)
         scheduler = optim.lr_scheduler.ReduceLROnPlateau(optimizer, mode='min', factor=0.5, patience=2)
        
