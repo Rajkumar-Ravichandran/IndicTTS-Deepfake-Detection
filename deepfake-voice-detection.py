@@ -18,6 +18,7 @@ from tqdm.auto import tqdm
 from datasets import load_dataset, Audio
 from pipeline_validation import (
     audio_array_error,
+    flatten_single_output_batch,
     processed_cache_matches,
     training_input_error,
     validate_chunk_size,
@@ -325,8 +326,8 @@ def train_model(model, train_loader, val_loader, criterion, optimizer, device, n
                 # Update metrics
                 val_loss += loss.item()
                 val_batches += 1
-                val_preds.extend(outputs.cpu().numpy())
-                val_targets.extend(targets.cpu().numpy())
+                val_preds.extend(flatten_single_output_batch(outputs.cpu().numpy()))
+                val_targets.extend(flatten_single_output_batch(targets.cpu().numpy()))
                
                 progress_bar.set_postfix({'loss': loss.item()})
                
