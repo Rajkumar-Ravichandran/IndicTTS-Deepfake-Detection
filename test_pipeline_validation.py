@@ -11,6 +11,15 @@ from pipeline_validation import (
 )
 
 
+def training_samples(labels, ids=None):
+    if ids is None:
+        ids = [f"train-{i}" for i in range(len(labels))]
+    return [
+        {"id": sample_id, "target": target}
+        for sample_id, target in zip(ids, labels)
+    ]
+
+
 class AudioArrayTests(unittest.TestCase):
     def test_accepts_finite_mono_and_multichannel_arrays(self):
         self.assertIsNone(audio_array_error(np.zeros(8, dtype=np.float32)))
@@ -84,16 +93,17 @@ class SampleRateTests(unittest.TestCase):
 
 class TrainingInputTests(unittest.TestCase):
     def test_accepts_two_classes_with_enough_examples_and_nonempty_test(self):
-        train = [{"id": f"train-{i}"} for i in range(6)]
+        labels = [0, 0, 0, 1, 1, 1]
+        train = training_samples(labels)
         test = [{"id": "test-0"}]
-        self.assertIsNone(training_input_error(train, [0, 0, 0, 1, 1, 1], test, 3))
+        self.assertIsNone(training_input_error(train, labels, test, 3))
 
     def test_reports_empty_or_misaligned_data(self):
         self.assertEqual(
             training_input_error([], [], [{"id": "test-0"}], 2), "training dataset is empty"
         )
         self.assertEqual(
-            training_input_error([{"id": "train-0"}], [], [{"id": "test-0"}], 2),
+            training_input_error(training_samples([0]), [], [{"id": "test-0"}], 2),
             "training sample and label counts do not match",
         )
         self.assertEqual(
@@ -104,17 +114,18 @@ class TrainingInputTests(unittest.TestCase):
         )
 
     def test_rejects_missing_or_duplicate_sample_ids(self):
-        train = [{"id": f"train-{i}"} for i in range(6)]
+        labels = [0, 0, 0, 1, 1, 1]
+        train = training_samples(labels)
         test = [{"id": "test-0"}]
         self.assertEqual(
             training_input_error(
-                train, [0, 0, 0, 1, 1, 1], [{"id": "test-0"}, {"id": "test-0"}], 3
+                train, labels, [{"id": "test-0"}, {"id": "test-0"}], 3
             ),
             "test sample ids must be unique",
         )
-        duplicate_train = train[:-1] + [train[0]]
+        duplicate_train = train[:-1] + [{"id": train[0]["id"], "target": labels[-1]}]
         self.assertEqual(
-            training_input_error(duplicate_train, [0, 0, 0, 1, 1, 1], test, 3),
+            training_input_error(duplicate_train, labels, test, 3),
             "training sample ids must be unique",
         )
         self.assertEqual(
@@ -126,27 +137,29 @@ class TrainingInputTests(unittest.TestCase):
         )
 
     def test_rejects_sample_ids_shared_between_splits(self):
-        train = [{"id": f"train-{i}"} for i in range(6)]
+        labels = [0, 0, 0, 1, 1, 1]
+        train = training_samples(labels)
         test = [{"id": " train-0 "}]
 
         self.assertEqual(
-            training_input_error(train, [0, 0, 0, 1, 1, 1], test, 3),
+            training_input_error(train, labels, test, 3),
             "training and test sample ids must be disjoint",
         )
 
     def test_duplicate_ids_are_compared_after_string_normalization(self):
-        train = [{"id": 1}, {"id": "1"}, *[{"id": f"train-{i}"} for i in range(2, 6)]]
+        labels = [0, 0, 0, 1, 1, 1]
+        train = training_samples(labels, ids=[1, "1", *[f"train-{i}" for i in range(2, 6)]])
         test = [{"id": "test-0"}]
 
         self.assertEqual(
-            training_input_error(train, [0, 0, 0, 1, 1, 1], test, 3),
+            training_input_error(train, labels, test, 3),
             "training sample ids must be unique",
         )
 
     def test_reports_unusable_stratification(self):
         self.assertEqual(
             training_input_error(
-                [{"id": f"train-{i}"} for i in range(4)],
+                training_samples([0, 0, 0, 1]),
                 [0, 0, 0, 1],
                 [{"id": "test-0"}],
                 2,
@@ -155,7 +168,7 @@ class TrainingInputTests(unittest.TestCase):
         )
         self.assertEqual(
             training_input_error(
-                [{"id": f"train-{i}"} for i in range(4)],
+                training_samples([1, 1, 1, 1]),
                 [1, 1, 1, 1],
                 [{"id": "test-0"}],
                 2,
@@ -164,18 +177,29 @@ class TrainingInputTests(unittest.TestCase):
         )
 
     def test_rejects_targets_outside_binary_cross_entropy_range(self):
-        samples = [{"id": f"train-{i}"} for i in range(6)]
+        samples = training_samples([0, 0, 0, 1, 1, 1])
         test = [{"id": "test-0"}]
         for labels in (
             [0, 0, 0, 2, 2, 2],
             ["real", "real", "real", "fake", "fake", "fake"],
             [0, 0, 0, float("nan"), 1, 1],
+            [0, 0, 0, 10**400, 1, 1],
+            [0, 0, 0, [1], 1, 1],
         ):
             with self.subTest(labels=labels):
                 self.assertEqual(
                     training_input_error(samples, labels, test, 2),
                     "training labels must contain only numeric binary values 0 and 1",
                 )
+
+    def test_rejects_cached_sample_target_that_disagrees_with_split_label(self):
+        samples = training_samples([0, 0, 0, 1, 1, 1])
+        samples[0]["target"] = 1
+
+        self.assertEqual(
+            training_input_error(samples, [0, 0, 0, 1, 1, 1], [{"id": "test-0"}], 2),
+            "training sample 0 target must match its training label",
+        )
 
 
 if __name__ == "__main__":
