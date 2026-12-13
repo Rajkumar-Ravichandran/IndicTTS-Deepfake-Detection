@@ -36,11 +36,11 @@ def processed_cache_matches(saved_data, expected_signature: dict) -> bool:
     return saved_data.get("cache_signature") == expected_signature
 
 
-def load_processed_cache(path):
-    """Load feature caches with PyTorch's restricted, weights-only unpickler."""
+def load_torch_checkpoint(path, map_location="cpu"):
+    """Load PyTorch checkpoints with the restricted, weights-only unpickler."""
     import torch
 
-    return torch.load(path, map_location="cpu", weights_only=True)
+    return torch.load(path, map_location=map_location, weights_only=True)
 
 
 def validate_chunk_size(chunk_size: int) -> None:

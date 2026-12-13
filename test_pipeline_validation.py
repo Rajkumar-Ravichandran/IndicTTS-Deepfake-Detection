@@ -8,7 +8,7 @@ import numpy as np
 from pipeline_validation import (
     audio_array_error,
     flatten_single_output_batch,
-    load_processed_cache,
+    load_torch_checkpoint,
     processed_cache_matches,
     sample_weighted_mean_loss,
     training_input_error,
@@ -79,7 +79,7 @@ class ProcessedCacheTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             path = os.path.join(directory, "processed_data.pth")
             torch.save(cache, path)
-            loaded = load_processed_cache(path)
+            loaded = load_torch_checkpoint(path)
         self.assertTrue(processed_cache_matches(loaded, self.signature))
         torch.testing.assert_close(loaded["train_data"][0]["features"], torch.tensor([1.0]))
 
@@ -94,8 +94,16 @@ class ProcessedCacheTests(unittest.TestCase):
 
             torch.save({"payload": Payload()}, path)
             with self.assertRaises(Exception):
-                load_processed_cache(path)
+                load_torch_checkpoint(path)
             self.assertFalse(os.path.exists(marker))
+
+    def test_restricted_loader_accepts_model_state_dict(self):
+        weights = {"layer.weight": torch.tensor([[1.0, 2.0]])}
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "best_model.pth")
+            torch.save(weights, path)
+            loaded = load_torch_checkpoint(path, map_location="cpu")
+        torch.testing.assert_close(loaded["layer.weight"], weights["layer.weight"])
 
 
 class ChunkSizeTests(unittest.TestCase):
