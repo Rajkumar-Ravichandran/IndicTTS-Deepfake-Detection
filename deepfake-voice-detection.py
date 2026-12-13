@@ -20,6 +20,7 @@ from model_architecture import LightDeepfakeDetectionModel
 from pipeline_validation import (
     audio_array_error,
     flatten_single_output_batch,
+    load_processed_cache,
     processed_cache_matches,
     sample_weighted_mean_loss,
     training_input_error,
@@ -450,7 +451,7 @@ def main():
     saved_data = None
     if os.path.exists(processed_data_file):
         try:
-            saved_data = torch.load(processed_data_file, map_location="cpu")
+            saved_data = load_processed_cache(processed_data_file)
         except Exception as e:
             print(f"Could not load cached features ({type(e).__name__}); rebuilding them.")
         if not processed_cache_matches(saved_data, cache_signature):

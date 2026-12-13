@@ -1,10 +1,14 @@
 import unittest
+import os
+import tempfile
+import torch
 
 import numpy as np
 
 from pipeline_validation import (
     audio_array_error,
     flatten_single_output_batch,
+    load_processed_cache,
     processed_cache_matches,
     sample_weighted_mean_loss,
     training_input_error,
@@ -69,6 +73,29 @@ class ProcessedCacheTests(unittest.TestCase):
     def test_rejects_unfingerprinted_dataset(self):
         changed = self.signature | {"train_fingerprint": None}
         self.assertFalse(processed_cache_matches(self.cache, changed))
+
+    def test_restricted_loader_accepts_tensor_cache(self):
+        cache = self.cache | {"train_data": [{"features": torch.tensor([1.0])}]}
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "processed_data.pth")
+            torch.save(cache, path)
+            loaded = load_processed_cache(path)
+        self.assertTrue(processed_cache_matches(loaded, self.signature))
+        torch.testing.assert_close(loaded["train_data"][0]["features"], torch.tensor([1.0]))
+
+    def test_restricted_loader_rejects_executable_pickle(self):
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "processed_data.pth")
+            marker = os.path.join(directory, "executed")
+
+            class Payload:
+                def __reduce__(self):
+                    return os.system, (f"touch {marker}",)
+
+            torch.save({"payload": Payload()}, path)
+            with self.assertRaises(Exception):
+                load_processed_cache(path)
+            self.assertFalse(os.path.exists(marker))
 
 
 class ChunkSizeTests(unittest.TestCase):

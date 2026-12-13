@@ -36,6 +36,13 @@ def processed_cache_matches(saved_data, expected_signature: dict) -> bool:
     return saved_data.get("cache_signature") == expected_signature
 
 
+def load_processed_cache(path):
+    """Load feature caches with PyTorch's restricted, weights-only unpickler."""
+    import torch
+
+    return torch.load(path, map_location="cpu", weights_only=True)
+
+
 def validate_chunk_size(chunk_size: int) -> None:
     """Reject chunk sizes that cannot be used as a range step."""
     if not isinstance(chunk_size, int) or isinstance(chunk_size, bool) or chunk_size <= 0:
