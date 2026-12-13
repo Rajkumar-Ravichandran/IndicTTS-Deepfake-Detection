@@ -20,6 +20,7 @@ from model_architecture import LightDeepfakeDetectionModel
 from pipeline_validation import (
     audio_array_error,
     flatten_single_output_batch,
+    load_torch_checkpoint,
     processed_cache_matches,
     sample_weighted_mean_loss,
     training_input_error,
@@ -450,7 +451,7 @@ def main():
     saved_data = None
     if os.path.exists(processed_data_file):
         try:
-            saved_data = torch.load(processed_data_file, map_location="cpu")
+            saved_data = load_torch_checkpoint(processed_data_file)
         except Exception as e:
             print(f"Could not load cached features ({type(e).__name__}); rebuilding them.")
         if not processed_cache_matches(saved_data, cache_signature):
@@ -552,7 +553,7 @@ def main():
         )
        
         # Load the best model for this fold
-        model.load_state_dict(torch.load(os.path.join(OUTPUT_DIR, 'best_model.pth')))
+        model.load_state_dict(load_torch_checkpoint(os.path.join(OUTPUT_DIR, 'best_model.pth'), device))
        
         # Predict on test set
         fold_predictions = predict(model, test_loader, device)
