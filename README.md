@@ -1,6 +1,8 @@
 # IndicTTS Deepfake Detection - Memory Efficient Implementation
 This repository contains a lightweight, memory-efficient implementation for the IndicTTS Deepfake Detection Challenge, designed to detect synthetic speech in multilingual Indian audio samples.
 
+Run the local input-validation tests with `python -m unittest discover -s . -p 'test_*.py' -v`. This repository does not use GitHub Actions.
+
 **Overview**
 This code provides a complete pipeline for training and evaluating a deep learning model to distinguish between real human speech and artificially generated speech (deepfakes) across multiple Indian languages. The implementation is specifically designed to run on hardware with limited memory resources.
 
